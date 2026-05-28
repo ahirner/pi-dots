@@ -1,6 +1,86 @@
-# Mount/query Pi session history.
+# Mount/query Pi and opencode session history.
 # Run scripts/mount-pi-sessions.sh first to refresh .flite/pi_sessions/.
 opts:
+  - type: Sqlite
+    path: /Users/dafcok/.local/share/opencode/opencode.db
+    table: |
+      CREATE TABLE `project` (
+        `id` text PRIMARY KEY,
+        `worktree` text NOT NULL,
+        `vcs` text,
+        `name` text,
+        `icon_url` text,
+        `icon_color` text,
+        `time_created` integer NOT NULL,
+        `time_updated` integer NOT NULL,
+        `time_initialized` integer,
+        `sandboxes` text NOT NULL,
+        `commands` text,
+        `icon_url_override` text
+      );
+  - type: Sqlite
+    path: /Users/dafcok/.local/share/opencode/opencode.db
+    table: |
+      CREATE TABLE `session` (
+        `id` text PRIMARY KEY,
+        `project_id` text NOT NULL,
+        `parent_id` text,
+        `slug` text NOT NULL,
+        `directory` text NOT NULL,
+        `title` text NOT NULL,
+        `version` text NOT NULL,
+        `share_url` text,
+        `summary_additions` integer,
+        `summary_deletions` integer,
+        `summary_files` integer,
+        `summary_diffs` text,
+        `revert` text,
+        `permission` text,
+        `time_created` integer NOT NULL,
+        `time_updated` integer NOT NULL,
+        `time_compacting` integer,
+        `time_archived` integer,
+        `workspace_id` text,
+        `path` text,
+        `agent` text,
+        `model` text,
+        `cost` real DEFAULT 0 NOT NULL,
+        `tokens_input` integer DEFAULT 0 NOT NULL,
+        `tokens_output` integer DEFAULT 0 NOT NULL,
+        `tokens_reasoning` integer DEFAULT 0 NOT NULL,
+        `tokens_cache_read` integer DEFAULT 0 NOT NULL,
+        `tokens_cache_write` integer DEFAULT 0 NOT NULL,
+        CONSTRAINT `fk_session_project_id_project_id_fk` FOREIGN KEY (`project_id`) REFERENCES `project`(`id`) ON DELETE CASCADE
+      );
+      CREATE INDEX `session_project_idx` ON `session` (`project_id`);
+      CREATE INDEX `session_parent_idx` ON `session` (`parent_id`);
+      CREATE INDEX `session_workspace_idx` ON `session` (`workspace_id`);
+  - type: Sqlite
+    path: /Users/dafcok/.local/share/opencode/opencode.db
+    table: |
+      CREATE TABLE `message` (
+        `id` text PRIMARY KEY,
+        `session_id` text NOT NULL,
+        `time_created` integer NOT NULL,
+        `time_updated` integer NOT NULL,
+        `data` text NOT NULL,
+        CONSTRAINT `fk_message_session_id_session_id_fk` FOREIGN KEY (`session_id`) REFERENCES `session`(`id`) ON DELETE CASCADE
+      );
+      CREATE INDEX `message_session_time_created_id_idx` ON `message` (`session_id`,`time_created`,`id`);
+  - type: Sqlite
+    path: /Users/dafcok/.local/share/opencode/opencode.db
+    table: |
+      CREATE TABLE `part` (
+        `id` text PRIMARY KEY,
+        `message_id` text NOT NULL,
+        `session_id` text NOT NULL,
+        `time_created` integer NOT NULL,
+        `time_updated` integer NOT NULL,
+        `data` text NOT NULL,
+        CONSTRAINT `fk_part_message_id_message_id_fk` FOREIGN KEY (`message_id`) REFERENCES `message`(`id`) ON DELETE CASCADE
+      );
+      CREATE INDEX `part_session_idx` ON `part` (`session_id`);
+      CREATE INDEX `part_message_id_id_idx` ON `part` (`message_id`,`id`);
   - type: Sql
     sql: |
       SET datafusion.execution.collect_statistics = false;
@@ -65,3 +145,50 @@ opts:
         json_get_str(raw_json, 'message', 'content', 0, 'text') AS text,
         raw_json AS line
       FROM pi_session_lines;
+
+      CREATE VIEW opencode_sessions AS
+      SELECT
+        '/Users/dafcok/.local/share/opencode/opencode.db' AS source_path,
+        s.id AS session_id,
+        s.title,
+        s.directory,
+        s.project_id,
+        p.name AS project_name,
+        p.worktree AS project_worktree,
+        s.time_created,
+        s.time_updated,
+        s.agent,
+        s.model,
+        s.cost,
+        s.tokens_input,
+        s.tokens_output,
+        s.tokens_reasoning,
+        s.tokens_cache_read,
+        s.tokens_cache_write
+      FROM session s
+      LEFT JOIN project p ON p.id = s.project_id;
+
+      CREATE VIEW opencode_session_search AS
+      SELECT
+        '/Users/dafcok/.local/share/opencode/opencode.db' AS source_path,
+        s.id AS session_id,
+        s.title AS session_title,
+        s.directory,
+        m.id AS message_id,
+        p.id AS part_id,
+        p.time_created,
+        json_get_str(m.data, 'role') AS role,
+        json_get_str(m.data, 'providerID') AS provider,
+        json_get_str(m.data, 'modelID') AS model,
+        json_get_str(m.data, 'agent') AS agent,
+        json_get_str(p.data, 'type') AS part_type,
+        json_get_str(p.data, 'tool') AS tool_name,
+        coalesce(
+          json_get_str(p.data, 'text'),
+          json_get_str(p.data, 'state', 'output'),
+          json_get_str(p.data, 'title')
+        ) AS text,
+        p.data AS line
+      FROM part p
+      JOIN message m ON m.id = p.message_id
+      JOIN session s ON s.id = p.session_id;

@@ -1,18 +1,20 @@
-# Query Pi sessions with flite-cli
+# Query Pi/opencode sessions with flite-cli
 
-Pi writes only `~/.pi/agent/sessions/<path>/<session>.jsonl`.
+Pi writes `~/.pi/agent/sessions/<path>/<session>.jsonl`; opencode uses `~/.local/share/opencode/opencode.db`.
 
-Refresh the declarative mount, then query:
+Refresh the Pi mount, then query:
 ```bash
 scripts/mount-pi-sessions.sh && flite-cli -c flite.yaml -s "SELECT type, count(*) AS n FROM pi_sessions GROUP BY type ORDER BY n DESC"
 ```
 
-Search sessions for a keyword:
+Search Pi:
 ```bash
-scripts/mount-pi-sessions.sh && flite-cli -c flite.yaml -s "SELECT timestamp, role, tool_name, substr(coalesce(text, line), 1, 200) AS hit FROM pi_session_search WHERE lower(line) LIKE '%keyword%' LIMIT 20"
+scripts/mount-pi-sessions.sh && flite-cli -c flite.yaml -s "SELECT timestamp, role, tool_name, substr(coalesce(text, line), 1, 200) AS hit FROM pi_session_search WHERE line LIKE '%keyword%' LIMIT 20"
+```
+Search opencode:
+```bash
+flite-cli -c flite.yaml -s "SELECT session_title, role, tool_name, substr(coalesce(text, line), 1, 200) AS hit FROM opencode_session_search WHERE line LIKE '%keyword%' LIMIT 20"
 ```
 
-Replace `keyword` with your search text, lowercased.
-`pi_session_search` pre-parses: `type`, `id`, `timestamp`, `role`, `tool_name`, `custom_type`, `text`, plus raw `line`.
-`mount-pi-sessions.sh` creates `.flite/` symlinks only: `events.json` for typed `pi_sessions`, `events.csv` for raw-line search.
-`events.csv` is not from Pi and not copied data; it is a symlink to the original `.jsonl`.
+Views: `pi_sessions`, `pi_session_search`, `opencode_sessions`, `opencode_session_search`.
+`events.csv` is not from Pi and not copied data; it is a symlink to the original `.jsonl` for raw-line search.
