@@ -2,7 +2,7 @@
 # Run scripts/mount-pi-sessions.sh first to refresh .flite/pi_sessions/.
 opts:
   - type: Sqlite
-    path: /Users/dafcok/.local/share/opencode/opencode.db
+    path: file:/Users/dafcok/.local/share/opencode/opencode.db?mode=ro
     table: |
       CREATE TABLE `project` (
         `id` text PRIMARY KEY,
@@ -19,7 +19,7 @@ opts:
         `icon_url_override` text
       );
   - type: Sqlite
-    path: /Users/dafcok/.local/share/opencode/opencode.db
+    path: file:/Users/dafcok/.local/share/opencode/opencode.db?mode=ro
     table: |
       CREATE TABLE `session` (
         `id` text PRIMARY KEY,
@@ -56,7 +56,7 @@ opts:
       CREATE INDEX `session_parent_idx` ON `session` (`parent_id`);
       CREATE INDEX `session_workspace_idx` ON `session` (`workspace_id`);
   - type: Sqlite
-    path: /Users/dafcok/.local/share/opencode/opencode.db
+    path: file:/Users/dafcok/.local/share/opencode/opencode.db?mode=ro
     table: |
       CREATE TABLE `message` (
         `id` text PRIMARY KEY,
@@ -68,7 +68,7 @@ opts:
       );
       CREATE INDEX `message_session_time_created_id_idx` ON `message` (`session_id`,`time_created`,`id`);
   - type: Sqlite
-    path: /Users/dafcok/.local/share/opencode/opencode.db
+    path: file:/Users/dafcok/.local/share/opencode/opencode.db?mode=ro
     table: |
       CREATE TABLE `part` (
         `id` text PRIMARY KEY,
@@ -85,41 +85,6 @@ opts:
     sql: |
       SET datafusion.execution.collect_statistics = false;
 
-      CREATE EXTERNAL TABLE IF NOT EXISTS pi_session_events (
-        type VARCHAR,
-        version BIGINT,
-        id VARCHAR,
-        "parentId" VARCHAR,
-        timestamp VARCHAR,
-        cwd VARCHAR,
-        provider VARCHAR,
-        "modelId" VARCHAR,
-        "thinkingLevel" VARCHAR,
-        "customType" VARCHAR,
-        path VARCHAR,
-        session_file VARCHAR
-      )
-      STORED AS JSON
-      PARTITIONED BY (path, session_file)
-      LOCATION '.flite/pi_sessions/json/';
-
-      CREATE VIEW pi_sessions AS
-      SELECT
-        concat('/Users/dafcok/.pi/agent/sessions/', cast(path AS varchar), '/', cast(session_file AS varchar), '.jsonl') AS source_path,
-        path,
-        session_file,
-        type,
-        version,
-        id,
-        "parentId" AS parent_id,
-        timestamp,
-        cwd,
-        provider,
-        "modelId" AS model_id,
-        "thinkingLevel" AS thinking_level,
-        "customType" AS custom_type
-      FROM pi_session_events;
-
       CREATE EXTERNAL TABLE IF NOT EXISTS pi_session_lines (
         raw_json VARCHAR,
         path VARCHAR,
@@ -127,7 +92,7 @@ opts:
       )
       STORED AS CSV
       PARTITIONED BY (path, session_file)
-      LOCATION '.flite/pi_sessions/raw/'
+      LOCATION '.flite/pi_sessions/'
       OPTIONS ('DELIMITER' '	', 'HAS_HEADER' 'false');
 
       CREATE VIEW pi_session_search AS
@@ -136,15 +101,37 @@ opts:
         path,
         session_file,
         json_get_str(raw_json, 'type') AS type,
+        json_get_int(raw_json, 'version') AS version,
         json_get_str(raw_json, 'id') AS id,
         json_get_str(raw_json, 'parentId') AS parent_id,
         json_get_str(raw_json, 'timestamp') AS timestamp,
+        json_get_str(raw_json, 'cwd') AS cwd,
+        json_get_str(raw_json, 'provider') AS provider,
+        json_get_str(raw_json, 'modelId') AS model_id,
+        json_get_str(raw_json, 'thinkingLevel') AS thinking_level,
+        json_get_str(raw_json, 'customType') AS custom_type,
         json_get_str(raw_json, 'message', 'role') AS role,
         json_get_str(raw_json, 'message', 'toolName') AS tool_name,
-        json_get_str(raw_json, 'customType') AS custom_type,
         json_get_str(raw_json, 'message', 'content', 0, 'text') AS text,
         raw_json AS line
       FROM pi_session_lines;
+
+      CREATE VIEW pi_sessions AS
+      SELECT
+        source_path,
+        path,
+        session_file,
+        type,
+        version,
+        id,
+        parent_id,
+        timestamp,
+        cwd,
+        provider,
+        model_id,
+        thinking_level,
+        custom_type
+      FROM pi_session_search;
 
       CREATE VIEW opencode_sessions AS
       SELECT

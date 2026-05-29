@@ -2,9 +2,8 @@
 set -euo pipefail
 
 # Build a Hive-style mount of Pi session .jsonl files for DataFusion/flite-cli.
-# DataFusion's CREATE EXTERNAL TABLE reads directories recursively only through
-# partition directories, and directory JSON scans look for *.json by default. This
-# creates partition directories plus .json symlinks to the original .jsonl files.
+# The mount is only symlinks: each JSONL file is exposed as events.csv so
+# pi_session_lines can read every JSON object as one raw text line.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="${PI_SESSIONS_DIR:-$HOME/.pi/agent/sessions}"
@@ -22,13 +21,9 @@ count=0
 while IFS= read -r -d '' file; do
   path_key="$(basename "$(dirname "$file")")"
   session_file="$(basename "$file" .jsonl)"
-  json_outdir="$DEST/json/path=$path_key/session_file=$session_file"
-  raw_outdir="$DEST/raw/path=$path_key/session_file=$session_file"
-  mkdir -p "$json_outdir" "$raw_outdir"
-  # JSON table: DataFusion scans *.json in directories for STORED AS JSON.
-  ln -sf "$file" "$json_outdir/events.json"
-  # Raw-lines table: scan the same JSONL as single-column CSV to preserve raw JSON.
-  ln -sf "$file" "$raw_outdir/events.csv"
+  outdir="$DEST/path=$path_key/session_file=$session_file"
+  mkdir -p "$outdir"
+  ln -sf "$file" "$outdir/events.csv"
   count=$((count + 1))
 done < <(find "$SRC" -mindepth 2 -maxdepth 2 -type f -name '*.jsonl' -print0 | sort -z)
 
