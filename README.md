@@ -1,6 +1,6 @@
 # Query Pi/opencode sessions with flite-cli
 
-Pi writes `~/.pi/agent/sessions/<path>/<session>.jsonl`; opencode uses `~/.local/share/opencode/opencode.db`.
+Run from this repo root; `flite.yaml` uses relative paths to `~/.pi/...` and `~/.local/share/opencode/opencode.db`.
 
 Refresh the Pi mount, then query:
 ```bash

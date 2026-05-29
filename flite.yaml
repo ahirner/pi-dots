@@ -2,7 +2,7 @@
 # Run scripts/mount-pi-sessions.sh first to refresh .flite/pi_sessions/.
 opts:
   - type: Sqlite
-    path: file:/Users/dafcok/.local/share/opencode/opencode.db?mode=ro
+    path: file:../../../.local/share/opencode/opencode.db?mode=ro
     table: |
       CREATE TABLE `project` (
         `id` text PRIMARY KEY,
@@ -19,7 +19,7 @@ opts:
         `icon_url_override` text
       );
   - type: Sqlite
-    path: file:/Users/dafcok/.local/share/opencode/opencode.db?mode=ro
+    path: file:../../../.local/share/opencode/opencode.db?mode=ro
     table: |
       CREATE TABLE `session` (
         `id` text PRIMARY KEY,
@@ -56,7 +56,7 @@ opts:
       CREATE INDEX `session_parent_idx` ON `session` (`parent_id`);
       CREATE INDEX `session_workspace_idx` ON `session` (`workspace_id`);
   - type: Sqlite
-    path: file:/Users/dafcok/.local/share/opencode/opencode.db?mode=ro
+    path: file:../../../.local/share/opencode/opencode.db?mode=ro
     table: |
       CREATE TABLE `message` (
         `id` text PRIMARY KEY,
@@ -68,7 +68,7 @@ opts:
       );
       CREATE INDEX `message_session_time_created_id_idx` ON `message` (`session_id`,`time_created`,`id`);
   - type: Sqlite
-    path: file:/Users/dafcok/.local/share/opencode/opencode.db?mode=ro
+    path: file:../../../.local/share/opencode/opencode.db?mode=ro
     table: |
       CREATE TABLE `part` (
         `id` text PRIMARY KEY,
@@ -97,7 +97,7 @@ opts:
 
       CREATE VIEW pi_session_search AS
       SELECT
-        concat('/Users/dafcok/.pi/agent/sessions/', cast(path AS varchar), '/', cast(session_file AS varchar), '.jsonl') AS source_path,
+        concat('../../../.pi/agent/sessions/', cast(path AS varchar), '/', cast(session_file AS varchar), '.jsonl') AS source_path,
         path,
         session_file,
         json_get_str(raw_json, 'type') AS type,
@@ -135,7 +135,7 @@ opts:
 
       CREATE VIEW opencode_sessions AS
       SELECT
-        '/Users/dafcok/.local/share/opencode/opencode.db' AS source_path,
+        '../../../.local/share/opencode/opencode.db' AS source_path,
         s.id AS session_id,
         s.title,
         s.directory,
@@ -157,7 +157,7 @@ opts:
 
       CREATE VIEW opencode_session_search AS
       SELECT
-        '/Users/dafcok/.local/share/opencode/opencode.db' AS source_path,
+        '../../../.local/share/opencode/opencode.db' AS source_path,
         s.id AS session_id,
         s.title AS session_title,
         s.directory,
