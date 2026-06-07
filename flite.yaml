@@ -11,9 +11,9 @@ opts:
         `name` text,
         `icon_url` text,
         `icon_color` text,
-        `time_created` integer NOT NULL,
-        `time_updated` integer NOT NULL,
-        `time_initialized` integer,
+        `time_created` bigint NOT NULL,
+        `time_updated` bigint NOT NULL,
+        `time_initialized` bigint,
         `sandboxes` text NOT NULL,
         `commands` text,
         `icon_url_override` text
@@ -36,10 +36,10 @@ opts:
         `summary_diffs` text,
         `revert` text,
         `permission` text,
-        `time_created` integer NOT NULL,
-        `time_updated` integer NOT NULL,
-        `time_compacting` integer,
-        `time_archived` integer,
+        `time_created` bigint NOT NULL,
+        `time_updated` bigint NOT NULL,
+        `time_compacting` bigint,
+        `time_archived` bigint,
         `workspace_id` text,
         `path` text,
         `agent` text,
@@ -50,6 +50,7 @@ opts:
         `tokens_reasoning` integer DEFAULT 0 NOT NULL,
         `tokens_cache_read` integer DEFAULT 0 NOT NULL,
         `tokens_cache_write` integer DEFAULT 0 NOT NULL,
+        `metadata` text,
         CONSTRAINT `fk_session_project_id_project_id_fk` FOREIGN KEY (`project_id`) REFERENCES `project`(`id`) ON DELETE CASCADE
       );
       CREATE INDEX `session_project_idx` ON `session` (`project_id`);
@@ -61,8 +62,8 @@ opts:
       CREATE TABLE `message` (
         `id` text PRIMARY KEY,
         `session_id` text NOT NULL,
-        `time_created` integer NOT NULL,
-        `time_updated` integer NOT NULL,
+        `time_created` bigint NOT NULL,
+        `time_updated` bigint NOT NULL,
         `data` text NOT NULL,
         CONSTRAINT `fk_message_session_id_session_id_fk` FOREIGN KEY (`session_id`) REFERENCES `session`(`id`) ON DELETE CASCADE
       );
@@ -74,8 +75,8 @@ opts:
         `id` text PRIMARY KEY,
         `message_id` text NOT NULL,
         `session_id` text NOT NULL,
-        `time_created` integer NOT NULL,
-        `time_updated` integer NOT NULL,
+        `time_created` bigint NOT NULL,
+        `time_updated` bigint NOT NULL,
         `data` text NOT NULL,
         CONSTRAINT `fk_part_message_id_message_id_fk` FOREIGN KEY (`message_id`) REFERENCES `message`(`id`) ON DELETE CASCADE
       );
