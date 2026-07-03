@@ -134,6 +134,23 @@ opts:
         custom_type
       FROM pi_session_search;
 
+      CREATE EXTERNAL TABLE IF NOT EXISTS codex_session_lines (
+        raw_json VARCHAR
+      )
+      STORED AS CSV
+      -- PARTITIONED BY is intentionally omitted: Codex uses sessions/YYYY/MM/DD,
+      -- so year/month/day partition columns are not available natively here.
+      LOCATION '../../../.codex/sessions/**'
+      OPTIONS ('DELIMITER' '	', 'HAS_HEADER' 'false');
+
+      CREATE VIEW codex_sessions AS
+      SELECT
+        json_get_str(raw_json, 'timestamp') AS timestamp,
+        json_get_str(raw_json, 'type') AS type,
+        regexp_replace(raw_json, '^\{"timestamp":"[^"]*","type":"[^"]*","payload":(.*)\}$', '\1') AS payload,
+        raw_json AS line
+      FROM codex_session_lines;
+
       CREATE VIEW opencode_sessions AS
       SELECT
         '../../../.local/share/opencode/opencode.db' AS source_path,
