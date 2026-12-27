@@ -1,6 +1,6 @@
 ---
-name: proof-driven-verus
-description: Guide Rust development with Verus laws for correctness, simpler code or scaling of time and space. Defaults to correctness of recent changes.
+name: rust-verify-with-verus
+description: Develop and verify Rust contracts using Verus. Use for proof-driven repairs, simpler representations, premise audits or formal bounds on time and space.
 ---
 
 # Proof-driven development
@@ -9,6 +9,10 @@ Take one optional argument, the goal in plain language. By default, review
 recent changes for correctness, including uncommitted work. State the
 comparison base and scope. A review leaves the repository unchanged. It can
 prove stronger laws in a scratch copy and offer them as a patch.
+
+Use the project's verifier and flags. Use Nix for missing tools. Keep review
+artifacts and mutants in a scratch copy. Preserve user changes and staging
+boundaries during implementation.
 
 A defect is evidence about the reasoning first and the code second. Each
 round closes the gap that let a defect pass, then simplifies the code until
@@ -46,7 +50,8 @@ time. Bug fixes wait until step 4 has rejected the bug.
 Return to step 3 and discard the attempt when a second defect shares the
 cause, a repair adds a special case, a law needs an exception, or code and
 proofs grow while excluding the same defects. Pure refactors start at step 5
-from passing laws.
+from passing laws. For a new proof without a known defect, establish the law
+on the current code and challenge it with a deliberate defect.
 
 ## Diagnosis
 
@@ -54,7 +59,7 @@ from passing laws.
 | --- | --- |
 | One fact has several representations, such as a check and a query. | Prove one description per thing. Delete the rest or derive them from it. |
 | No law covers the decision. | Generalize the nearest law until it does. |
-| An assumption hides it: a precondition, exception, undefined term or trusted contract. | Remove or define the assumption. Prove that real callers meet what remains. |
+| A precondition, exception, undefined term or trusted contract hides the defect. | Remove or define the assumption. Prove that real callers meet what remains. |
 | The law accepts too much. | Add the converse. Refusing, returning nothing and always acting must fail. |
 | The law holds only when asked. | Extend it to every later state, including writes through an alias. |
 | The bound restates the current algorithm. | Derive a [scaling law](#scaling-laws) from the goal. |
@@ -78,10 +83,11 @@ its condition.
 
 Reuse Verus standard library (`vstd`) lemmas, type invariants and trait
 contracts. Unsupported Rust, missing lemmas and timeouts are proof gaps.
+For stronger specifications and reusable lemmas, see [law patterns](references/law-patterns.md).
 
 ### Law table
 
-Keep one table beside the proofs with a row per law: its guarantee, whether it
+Keep one table beside the proofs with a row per law. Record its guarantee, whether it
 covers executable code or a model, its premises and the adjoining code that it
 leaves unchecked. Name the code that establishes each premise. A premise that
 states the main promise of the design leaves that promise unproved. Make it the
@@ -90,9 +96,8 @@ conclusion of a deeper law. Run the proofs in CI.
 ## Scaling laws
 
 State the target before reading the implementation, as one formula per
-resource over quantities that this repository's callers can name. For example:
-
-`work(sync) ≤ c · (|changed rows| + |emitted events|)`
+resource over quantities that this repository's callers can name. See the
+[incremental sync example](references/scaling-laws.md) for a worked bound.
 
 1. Take the operation from the goal, at its public entry point.
 2. Keep only terms that every correct implementation must pay. Justify each
@@ -109,14 +114,8 @@ correct results. Change the representation before adding a term.
 
 A mutant is a deliberate defect in executable code. It tests whether a new or
 changed law excludes what it claims to exclude, so the law and verifier flags
-stay fixed. Pick defects and tooling that fit the repository. Examples:
-
-- Break the decision by hand: return nothing, skip the effect, or add a
-  redundant scan against a scaling law.
-- Let a fresh agent choose defects from the code before it sees the law.
-- List candidates with `cargo-mutants` if available, then verify each diff in a
-  scratch copy. It skips code inside `verus! { }`.
-  `cargo mutants --workspace --list --json --diff --in-diff changes.diff`
+stay fixed. Pick defects and tooling that fit the repository. See the
+[mutation examples](references/law-patterns.md#mutation-examples).
 
 A survivor is equivalent code or a gap for step 2. A mutant rejected at the
 clause it violates needs no replay until that contract or its trusted
@@ -136,26 +135,3 @@ defect.
 Report checked bodies, model theorems, trusted assumptions, lost guarantees,
 solver cost, and gross and net changes in production, proofs and tests. For
 scaling laws, report the growth before and after next to the target.
-
-## Law patterns
-
-| Weak | Strong |
-| --- | --- |
-| Each operation has its own bound. | One law covers the class, such as monotone operations reaching their extremes at the ends of the input ranges. |
-| A join covers one operand. | It is the least upper bound. Replacing `join(a, b)` with `join(a, a)` fails for a value unique to `b`. |
-| Increasing IDs imply complete resumption. | Any visible prefix plus the entries after its last ID reconstructs the filtered sequence. |
-
-1. **Commuting updates give order independence.** Prove
-   `step(step(s,x),y) = step(step(s,y),x)` for all states and inputs.
-   [vstd’s fold theorem](https://github.com/verus-lang/verus/blob/ee52eaca819fcd2198b85fc5a058343fb9dff561/source/vstd/seq_lib.rs#L3539-L3586)
-   then covers every permutation.
-2. **Cardinality gives an amortized bound.** For established facts `A` and
-   incoming facts `B`, [inclusion–exclusion](https://github.com/verus-lang/verus/blob/ee52eaca819fcd2198b85fc5a058343fb9dff561/source/vstd/set_lib.rs#L1302-L1336)
-   gives `|A ∪ B| − |A| = |B ∖ A|`. Under monotone growth, the increments sum
-   to final size minus initial size.
-3. **A left inverse gives injectivity.** For an unambiguous prefix encoding
-   `E`, prove `parse(E(x) ++ t) = Some((len(E(x)), x))` for every suffix `t`.
-   [Vest](https://github.com/secure-foundations/vest/blob/ed481bb379a65135a14a2637b2c04d43d66bfa4b/vest_lib/src/core/proof.rs#L24-L137)
-   derives injectivity from the empty suffix and composes
-   [pairs](https://github.com/secure-foundations/vest/blob/ed481bb379a65135a14a2637b2c04d43d66bfa4b/vest_lib/src/combinators/tuple/proof.rs#L8-L28)
-   by using the second encoding as the suffix of the first.

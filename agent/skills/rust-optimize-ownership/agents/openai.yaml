@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rust Ownership Optimization"
+  short_description: "Reduce copying and allocation through ownership and data layout"
+  default_prompt: "Use $rust-optimize-ownership to trace the borrowing leaves back to unnecessary clones and temporary allocations, then simplify ownership without changing behavior."
