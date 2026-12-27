@@ -1,4 +1,0 @@
-interface:
-  display_name: "Rust Ownership Optimization"
-  short_description: "Remove Rust allocations by fixing ownership"
-  default_prompt: "Use $rust-ownership-optimization to trace borrowing leaves back to unnecessary clones and temporary allocations, then simplify ownership without changing behavior."
