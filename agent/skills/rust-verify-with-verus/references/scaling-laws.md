@@ -8,4 +8,4 @@ For fixed-size rows, charge a constant per changed row and emitted event plus an
 - Charge retries, bulk copies and maintenance to ghost counters.
 - For amortized bounds, account for initial state, resets and carried debt. See [law patterns](law-patterns.md) for monotone growth.
 
-**Counterexample.** Grow the database with no changes or events. A mutant scanning every row returns correct results but eventually exceeds the fixed allowance. A second scan of changed rows alone can still satisfy the bound. Take a violating witness into the [proof loop](../SKILL.md#loop).
+**Counterexample.** Grow the database with no changes or events. A mutant scanning every row returns correct results but eventually exceeds the fixed allowance. A second scan of changed rows alone can still satisfy the bound. Take a violating witness into the [error catalog](../SKILL.md#error-catalog).
